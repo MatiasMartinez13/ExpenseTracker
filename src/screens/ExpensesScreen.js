@@ -1,14 +1,26 @@
-import React from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useExpenses } from '../context/ExpensesContext';
 import { getCategoryMeta } from '../data/categories';
+import { getReceiptThumbnail } from '../services/cloudinary';
 import { colors, spacing } from '../theme';
 
 function ExpenseItem({ item, onPress, onDelete }) {
+  const [failedThumbUrl, setFailedThumbUrl] = useState(null);
   const title = item.title ?? item.name ?? item.nombre;
   const category = item.category ?? item.categoria;
   const { color: dotColor } = getCategoryMeta(category);
+  const thumbnailUrl = getReceiptThumbnail(item.receiptUrl, 200);
+  const showThumbImage = Boolean(thumbnailUrl) && failedThumbUrl !== thumbnailUrl;
 
   return (
     <View style={styles.item}>
@@ -27,11 +39,34 @@ function ExpenseItem({ item, onPress, onDelete }) {
               </View>
             ) : null}
           </View>
-          {category ? <Text style={[styles.category, { color: dotColor }]}>{category}</Text> : null}
+          {category ? (
+            <Text style={[styles.category, { color: dotColor }]}>{category}</Text>
+          ) : null}
         </View>
+
+        {thumbnailUrl ? (
+          <View style={styles.receiptBox}>
+            {showThumbImage && Image ? (
+              <Image
+                testID={`thumb-comprobante-${item.id}`}
+                source={{ uri: thumbnailUrl }}
+                style={styles.receiptThumb}
+                resizeMode="cover"
+                onError={() => setFailedThumbUrl(thumbnailUrl)}
+              />
+            ) : (
+              <Text style={styles.receiptFallback}>📎</Text>
+            )}
+          </View>
+        ) : null}
+
         <Text style={styles.amount}>${item.amount}</Text>
       </Pressable>
-      <Pressable testID={`btn-borrar-${item.id}`} onPress={() => onDelete(item.id)} style={styles.trash}>
+      <Pressable
+        testID={`btn-borrar-${item.id}`}
+        onPress={() => onDelete(item.id)}
+        style={styles.trash}
+      >
         <Text style={styles.trashText}>❌</Text>
       </Pressable>
     </View>
@@ -39,7 +74,7 @@ function ExpenseItem({ item, onPress, onDelete }) {
 }
 
 export default function ExpensesScreen({ navigation }) {
-  const { expenses, removeExpense } = useExpenses();
+  const { expenses, removeExpense, isRefreshing, refreshExpenses } = useExpenses();
   const total = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
   const handleOpenDetail = (id) => {
@@ -71,6 +106,8 @@ export default function ExpensesScreen({ navigation }) {
       <FlatList
         data={expenses}
         keyExtractor={(item) => String(item.id)}
+        refreshing={Boolean(isRefreshing)}
+        onRefresh={refreshExpenses}
         renderItem={({ item }) => (
           <ExpenseItem item={item} onPress={handleOpenDetail} onDelete={handleDelete} />
         )}
@@ -161,6 +198,25 @@ const styles = StyleSheet.create({
   category: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  receiptBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: '#eef2ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: spacing.s,
+  },
+  receiptThumb: {
+    width: 44,
+    height: 44,
+  },
+  receiptFallback: {
+    fontSize: 16,
   },
   amount: {
     fontSize: 16,
