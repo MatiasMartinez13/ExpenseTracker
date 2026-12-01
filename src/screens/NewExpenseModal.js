@@ -1,40 +1,85 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useExpenses } from '../context/ExpensesContext';
+import { CATEGORIES } from '../data/categories';
 import { colors, spacing } from '../theme';
-import { addGasto } from '../services/gastosService';
 
-const CATEGORIES = ['Comida', 'Transporte', 'Ocio', 'Salud', 'Otros'];
+export default function NewExpenseModal({ route, navigation }) {
+  const { addExpense, updateExpense } = useExpenses();
+  const expenseToEdit = route?.params?.expense ?? null;
+  const isEditing = Boolean(expenseToEdit);
 
-export default function NewExpenseModal() {
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [name, setName] = useState(
+    () => expenseToEdit?.title ?? expenseToEdit?.name ?? expenseToEdit?.nombre ?? ''
+  );
+  const [amount, setAmount] = useState(() =>
+    expenseToEdit?.amount != null ? String(expenseToEdit.amount) : ''
+  );
+  const [category, setCategory] = useState(
+    () => expenseToEdit?.category ?? expenseToEdit?.categoria ?? CATEGORIES[0]
+  );
+  const [notes, setNotes] = useState(() => expenseToEdit?.notes ?? '');
 
-  const handleSave = async() => {
-    if(!name || !amount || !category) {
-      Alert.alert("Error","Falta llenar campos")
-      return
+  useEffect(() => {
+    if (expenseToEdit) {
+      setName(expenseToEdit.title ?? expenseToEdit.name ?? expenseToEdit.nombre ?? '');
+      setAmount(expenseToEdit.amount != null ? String(expenseToEdit.amount) : '');
+      setCategory(expenseToEdit.category ?? expenseToEdit.categoria ?? CATEGORIES[0]);
+      setNotes(expenseToEdit.notes ?? '');
     }
-    const gasto = {
-      id: Math.floor(Math.random() * 100000) + 1,
-      nombre:name,
-      categoria:category,
-      amount:amount
+  }, [expenseToEdit]);
+
+  const handleSave = async () => {
+    const trimmedTitle = name.trim();
+    const numericAmount = Number(String(amount).trim().replace(',', '.'));
+
+    if (!trimmedTitle || !String(amount).trim() || Number.isNaN(numericAmount) || numericAmount <= 0 || !category) {
+      Alert.alert('Error', 'Ingresa un nombre válido y un monto mayor a cero.');
+      return;
     }
-    
-    await addGasto(gasto)
+
+    if (isEditing) {
+      updateExpense(expenseToEdit.id, {
+        title: trimmedTitle,
+        amount: numericAmount,
+        category,
+        notes: notes.trim(),
+      });
+
+      Alert.alert(
+        'Gasto actualizado',
+        `Nombre: ${trimmedTitle}\nMonto: $${numericAmount}\nCategoría: ${category}`
+      );
+
+      navigation?.goBack?.();
+      return;
+    }
+
+    addExpense({
+      title: trimmedTitle,
+      amount: numericAmount,
+      category,
+      notes: notes.trim(),
+    });
+
     Alert.alert(
       'Nuevo gasto',
-      `Nombre: ${name}\nMonto: $${amount}\nCategoría: ${category}`
+      `Nombre: ${trimmedTitle}\nMonto: $${numericAmount}\nCategoría: ${category}`
     );
-  };
 
+    setName('');
+    setAmount('');
+    setCategory(CATEGORIES[0]);
+    setNotes('');
+
+    navigation?.navigate?.('Expenses');
+  };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.title}>Nuevo gasto</Text>
+        <Text style={styles.title}>{isEditing ? 'Editar gasto' : 'Nuevo gasto'}</Text>
 
         <Text style={styles.label}>Nombre del gasto</Text>
         <TextInput
@@ -73,8 +118,20 @@ export default function NewExpenseModal() {
           ))}
         </View>
 
+        <Text style={styles.label}>Notas (opcional)</Text>
+        <TextInput
+          testID="input-notas"
+          style={styles.input}
+          placeholder="Ej: Compra semanal"
+          placeholderTextColor={colors.muted}
+          value={notes}
+          onChangeText={setNotes}
+        />
+
         <Pressable testID="btn-guardar" onPress={handleSave} style={styles.button}>
-          <Text style={styles.buttonText}>Guardar</Text>
+          <Text style={styles.buttonText}>
+            {isEditing ? 'Guardar cambios' : 'Guardar'}
+          </Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -117,7 +174,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.s,
-    marginBottom: spacing.l,
+    marginBottom: spacing.m,
   },
   chip: {
     paddingHorizontal: spacing.m,
