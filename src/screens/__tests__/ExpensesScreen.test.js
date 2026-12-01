@@ -27,6 +27,7 @@ jest.mock('react-native', () => {
   return {
     View: (props) => React.createElement('View', null, props.children),
     Text: (props) => React.createElement('Text', null, props.children),
+    Image: (props) => React.createElement('Image', props),
     Pressable: (props) => React.createElement('Pressable', { onPress: props.onPress, testID: props.testID }, props.children),
     FlatList,
     Alert: {

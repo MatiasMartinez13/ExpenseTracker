@@ -5,7 +5,8 @@ import {
   getReactNativePersistence,
   initializeAuth,
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
+import { getFirestore as getFirestoreLite } from 'firebase/firestore/lite';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -18,6 +19,24 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
+// En React Native (OkHttp / Hermes), XMLHttpRequest bufferiza el long-polling hasta que el
+// servidor cierra el ciclo. Con timeoutSeconds: 5 cierra antes del umbral de 10s de Firestore.
+let db;
+try {
+  db = initializeFirestore(app, {
+    experimentalForceLongPolling: true,
+    experimentalLongPollingOptions: {
+      timeoutSeconds: 5,
+    },
+    useFetchStreams: false,
+  });
+} catch {
+  db = getFirestore(app);
+}
+
+// Cliente REST liviano para hidratar la lista de inmediato sin depender de WebChannel.
+export const liteDb = getFirestoreLite(app);
+
 let auth;
 try {
   auth = initializeAuth(app, {
@@ -27,5 +46,4 @@ try {
   auth = getAuth(app);
 }
 
-export { auth };
-export const db = getFirestore(app);
+export { auth, db };
